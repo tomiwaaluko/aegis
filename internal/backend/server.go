@@ -30,7 +30,7 @@ func New(cfg Config) *Server {
 	}
 	s := &Server{cfg: cfg, sem: make(chan struct{}, cfg.Capacity), mux: http.NewServeMux()}
 	s.mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	s.mux.HandleFunc("/admin/degrade", s.handleDegrade)
+	s.mux.HandleFunc("POST /admin/degrade", s.handleDegrade)
 	s.mux.HandleFunc("/segment/", s.work)
 	s.mux.HandleFunc("/manifest", s.work)
 	s.mux.HandleFunc("/recommendations", s.work)
@@ -56,7 +56,9 @@ func (s *Server) work(w http.ResponseWriter, r *http.Request) {
 		delay += s.cfg.BaseDelay * 3
 		if rand.Float64() < s.cfg.FailRate {
 			time.Sleep(delay)
-			http.Error(w, `{"ok":false,"error":"dependency"}`, http.StatusInternalServerError)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"ok":false,"error":"dependency"}`))
 			return
 		}
 	}
