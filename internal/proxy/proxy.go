@@ -108,6 +108,6 @@ func (s *statusWriter) WriteHeader(code int) {
 	if !s.wroteHeader {
 		s.status = code
 		s.wroteHeader = true
+		s.ResponseWriter.WriteHeader(code)
 	}
-	s.ResponseWriter.WriteHeader(code)
 }

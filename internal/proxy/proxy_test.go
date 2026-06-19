@@ -79,6 +79,9 @@ func TestRejectsWhenBreakerOpen(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("open breaker got %d, want 503", rec.Code)
 	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Fatalf("open-breaker response must set Retry-After")
+	}
 }
 
 func TestPassthroughForwards(t *testing.T) {
