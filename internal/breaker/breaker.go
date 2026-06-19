@@ -45,7 +45,11 @@ func New(cfg Config) *Breaker {
 }
 
 // setNow injects a clock for tests.
-func (b *Breaker) setNow(f func() time.Time) { b.now = f }
+func (b *Breaker) setNow(f func() time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.now = f
+}
 
 func (b *Breaker) State() State {
 	b.mu.Lock()
