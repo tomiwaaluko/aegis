@@ -1,0 +1,12 @@
+# Local git worktrees (isolated workspaces)
+.worktrees/
+
+# Go build artifacts
+/bin/
+*.exe
+*.test
+*.out
+
+# Env / local config
+.env
+.env.local
