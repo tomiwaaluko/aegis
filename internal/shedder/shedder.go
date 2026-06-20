@@ -45,12 +45,16 @@ func Classify(r *http.Request) Tier {
 }
 
 // sheddingThreshold is the utilization (inflight/limit) at or above which a tier
-// begins shedding. Lower-value tiers shed earlier, protecting critical traffic.
+// begins shedding. Lower-value tiers shed earlier so their dropped load frees
+// admission slots for critical traffic. Critical is set above the reachable
+// utilization range (admission already caps inflight at the limit, so
+// utilization tops out near 1.0) and is therefore never proactively shed — it
+// is the protected tier.
 var sheddingThreshold = map[Tier]float64{
-	Low:        0.50,
-	BestEffort: 0.70,
-	High:       0.90,
-	Critical:   1.00,
+	Low:        0.40,
+	BestEffort: 0.55,
+	High:       0.75,
+	Critical:   2.00,
 }
 
 // ShouldShed reports whether a request of the given tier should be shed at the

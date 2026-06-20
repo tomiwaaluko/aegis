@@ -20,6 +20,7 @@ func main() {
 	metricsAddr := flag.String("metrics-addr", ":9090", "metrics listen address")
 	backendURL := flag.String("backend", "http://localhost:8081", "backend base URL")
 	mode := flag.String("mode", "aegis", "aegis | passthrough")
+	maxConc := flag.Int("max-concurrency", 0, "cap on the adaptive concurrency limit (0 = library default); set near the backend's known capacity so the limiter regulates tightly instead of overshooting")
 	flag.Parse()
 
 	reg := prometheus.NewRegistry()
@@ -34,7 +35,14 @@ func main() {
 		}
 		handler = h
 	default:
-		adm := limiter.NewAdmission(limiter.New(limiter.DefaultConfig()))
+		lcfg := limiter.DefaultConfig()
+		if *maxConc > 0 {
+			lcfg.MaxLimit = *maxConc
+			if lcfg.InitialLimit > *maxConc {
+				lcfg.InitialLimit = *maxConc
+			}
+		}
+		adm := limiter.NewAdmission(limiter.New(lcfg))
 		br := breaker.New(breaker.Config{FailureThreshold: 5, Cooldown: 2 * time.Second})
 		p, err := proxy.New(*backendURL, adm, br, m)
 		if err != nil {

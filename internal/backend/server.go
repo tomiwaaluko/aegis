@@ -10,15 +10,17 @@ import (
 
 // Config tunes how the demo backend saturates and fails under load.
 type Config struct {
-	Capacity  int           // max concurrent requests before others queue on the semaphore
-	BaseDelay time.Duration // simulated work per request
+	Capacity  int           // concurrency served at base latency; beyond it, latency grows super-linearly (overload)
+	BaseDelay time.Duration // simulated work per request at or below capacity
 	FailRate  float64       // fraction of requests that error while degraded (0..1)
 }
 
-// Server is a live-stream control-plane stand-in with tunable capacity.
+// Server is a live-stream control-plane stand-in whose latency collapses under
+// overload (a thundering herd), so an unprotected caller melts down while a
+// concurrency-limited one stays healthy.
 type Server struct {
 	cfg      Config
-	sem      chan struct{}
+	inflight atomic.Int64
 	degraded atomic.Bool
 	mux      *http.ServeMux
 }
@@ -28,7 +30,7 @@ func New(cfg Config) *Server {
 	if cfg.Capacity < 1 {
 		cfg.Capacity = 1
 	}
-	s := &Server{cfg: cfg, sem: make(chan struct{}, cfg.Capacity), mux: http.NewServeMux()}
+	s := &Server{cfg: cfg, mux: http.NewServeMux()}
 	s.mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	s.mux.HandleFunc("POST /admin/degrade", s.handleDegrade)
 	s.mux.HandleFunc("/segment/", s.work)
@@ -45,13 +47,19 @@ func (s *Server) handleDegrade(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// work blocks on the capacity semaphore (so latency balloons under load), then
-// simulates work and, when degraded, fails at FailRate.
+// work models a congestion-collapsing service: at or below capacity it runs at
+// base latency, but past capacity latency grows with the square of the load
+// factor (queue/thrash runaway), so an unprotected backend melts down under a
+// thundering herd. When degraded, it also fails a fraction of requests.
 func (s *Server) work(w http.ResponseWriter, r *http.Request) {
-	s.sem <- struct{}{}
-	defer func() { <-s.sem }()
+	n := s.inflight.Add(1)
+	defer s.inflight.Add(-1)
 
+	load := float64(n) / float64(s.cfg.Capacity)
 	delay := s.cfg.BaseDelay
+	if load > 1 {
+		delay = time.Duration(float64(s.cfg.BaseDelay) * load * load)
+	}
 	if s.degraded.Load() {
 		delay += s.cfg.BaseDelay * 3
 		if rand.Float64() < s.cfg.FailRate {

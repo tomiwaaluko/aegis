@@ -10,3 +10,7 @@
 # Env / local config
 .env
 .env.local
+
+# A/B benchmark run artifacts
+/baseline.json
+/aegis.json
