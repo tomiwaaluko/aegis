@@ -8,9 +8,10 @@ shedding**, and **per-downstream circuit breaking**.
 ## Headline result
 
 Under a thundering-herd spike against a 10-capacity backend the unprotected
-backend collapses (95% errors, ~5 s median latency). Aegis holds median latency
-at **~1.8 ms** (~2800× better) and delivers **11× more critical video segments**
-by shedding low-priority traffic first.
+backend collapses (95% errors, ~5 s median latency). Aegis delivers **11× more
+critical video segments** (56.0% vs 4.9%) by shedding low-priority traffic first;
+served requests stay fast (~1.8 ms p50) while excess load is rejected instantly
+with backpressure (429/503).
 
 | metric                     | baseline (unprotected) | Aegis    |
 |----------------------------|------------------------|----------|
@@ -21,6 +22,8 @@ by shedding low-priority traffic first.
 | low-priority delivery      | 4.9 %                  | 3.1 %    |
 
 Reproduce: `./scripts/ab.sh`
+
+**Reading these numbers:** Aegis's low p50 (1.8 ms) includes fast backpressure rejections (HTTP 429/503 returned immediately without touching the backend), not only successful responses — so the latency figure reflects "rejected quickly" as much as "served fast." The most meaningful win is the **per-tier delivery**: critical-segment delivery of 56.0% vs the baseline's 4.9% (≈11×), achieved while the unprotected backend collapsed entirely (95% errors, ~5 s median). The correct read is that Aegis keeps served requests fast while shedding excess load instantly, rather than that every request completes 2800× faster.
 
 ## How it works
 
@@ -34,6 +37,10 @@ Measured round-trip time feeds back into a gradient limiter (inspired by
 Netflix's `concurrency-limits`) that infers the backend's safe concurrency in
 real time. An optional `-max-concurrency` flag caps the inferred limit near the
 backend's known capacity.
+
+The **circuit breaker** trips only after a configurable number of **consecutive**
+downstream 5xx failures — any success resets the failure count — so it guards
+against sustained backend outages rather than tripping on isolated errors.
 
 **Tiers (highest priority first):**
 

@@ -98,6 +98,7 @@ func writeBackpressure(w http.ResponseWriter, code int) {
 	_, _ = w.Write([]byte("aegis: backpressure\n"))
 }
 
+// statusWriter assumes it owns the response: it captures the first WriteHeader status; later WriteHeader calls are ignored.
 type statusWriter struct {
 	http.ResponseWriter
 	status      int
