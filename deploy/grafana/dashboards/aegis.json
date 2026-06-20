@@ -1,0 +1,35 @@
+{
+  "title": "Aegis — Reliability Under Load",
+  "uid": "aegis-main",
+  "schemaVersion": 39,
+  "time": { "from": "now-5m", "to": "now" },
+  "refresh": "2s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Adaptive Limit vs Inflight",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "aegis_limit", "legendFormat": "limit" },
+        { "expr": "aegis_inflight", "legendFormat": "inflight" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "p99 Forwarded Latency (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.99, sum(rate(aegis_request_seconds_bucket[30s])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Shed / Rejected per second by tier",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "sum(rate(aegis_shed_total[30s])) by (tier)", "legendFormat": "shed {{tier}}" },
+        { "expr": "sum(rate(aegis_rejected_total[30s])) by (tier)", "legendFormat": "rejected {{tier}}" }
+      ]
+    }
+  ]
+}
