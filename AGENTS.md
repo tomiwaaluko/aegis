@@ -4,18 +4,23 @@ This file provides guidance to Codex, Cursor, and Claude Code (claude.ai/code) w
 
 ## Project status
 
-This repo is **pre-implementation**. The only committed artifacts are the design spec and a
-detailed, task-by-task implementation plan. **No Go code has been written yet.** The two
-source-of-truth documents are:
+This repo is **implemented and passing**. Tasks 1–11 and Task 13 of the plan are complete: all
+library packages and binaries exist, `go build ./...` / `go vet ./...` are clean, and
+`go test ./...` passes (race-clean on the concurrency-critical packages). The docker-compose
+stack, the `scripts/ab.sh` A/B benchmark, the README with real numbers, and CI are all in
+place. **Task 12 (OpenTelemetry tracing) is intentionally cut** — the plan marks it as the
+documented MVP cut line, optional, and safe to skip.
+
+The two source-of-truth documents remain authoritative for *why* the code is shaped the way it
+is and for any future changes:
 
 - `docs/superpowers/specs/2026-06-19-aegis-design.md` — the design spec (what & why).
 - `docs/superpowers/plans/2026-06-19-aegis.md` — the implementation plan (the authoritative
   build order, exact interfaces, full code, and tests for every task). When spec and plan
   disagree, **the plan wins** (e.g. middleware order — see below).
 
-The plan is meant to be executed with the `superpowers:subagent-driven-development` or
-`superpowers:executing-plans` skill, one task at a time, strictly TDD (write the failing test,
-run it red, implement, run it green, commit).
+New work should continue to follow the plan's discipline: strictly TDD (write the failing
+test, run it red, implement, run it green, commit), one logical change at a time.
 
 ## What Aegis is
 
