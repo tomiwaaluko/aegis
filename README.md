@@ -21,7 +21,7 @@ with backpressure (429/503).
 | critical-segment delivery  | 4.9 %                  | 56.0 %   |
 | low-priority delivery      | 4.9 %                  | 3.1 %    |
 
-Reproduce: `./scripts/ab.sh`
+Reproduce: `./scripts/ab.sh` (stop any running Docker stack first — see [Run it](#run-it)).
 
 **Reading these numbers:** Aegis's low p50 (1.8 ms) includes fast backpressure rejections (HTTP 429/503 returned immediately without touching the backend), not only successful responses — so the latency figure reflects "rejected quickly" as much as "served fast." The most meaningful win is the **per-tier delivery**: critical-segment delivery of 56.0% vs the baseline's 4.9% (≈11×), achieved while the unprotected backend collapsed entirely (95% errors, ~5 s median). The correct read is that Aegis keeps served requests fast while shedding excess load instantly, rather than that every request completes 2800× faster.
 
@@ -70,11 +70,81 @@ flowchart LR
     Admit -->|full| R3["503 Overload"]
 ```
 
+## Verification
+
+### Load test — Grafana dashboard
+
+During a thundering-herd spike (`loadgen` at 1500 RPS against a 10-capacity
+backend), the **Aegis — Reliability Under Load** dashboard shows the protection
+layer doing its job:
+
+![Grafana dashboard during load test](docs/screenshots/grafana-load-test.png)
+
+- **Adaptive limit vs inflight** — the limiter holds concurrency near the
+  backend's safe capacity (~8) while inflight tracks the surge.
+- **Shed / rejected by tier** — low and best-effort traffic is shed first
+  (highest bars); high-tier shedding is next; critical rejections stay lowest,
+  confirming priority-aware load shedding under pressure.
+
+Reproduce the dashboard:
+
+```bash
+docker compose -f deploy/docker-compose.yml up --build
+# Grafana: http://localhost:3000
+go run ./cmd/loadgen -target http://localhost:8080 \
+  -warm-rps 80 -spike-rps 1500 -degrade-at 0 -out summary.json
+```
+
+### A/B benchmark
+
+Run the end-to-end passthrough vs. Aegis comparison (stop Docker first so
+`:8080` / `:9090` are free):
+
+```bash
+docker compose -f deploy/docker-compose.yml down
+./scripts/ab.sh
+```
+
+Clean run on 2026-07-04 — matches the headline table above:
+
+![A/B benchmark output from scripts/ab.sh](docs/screenshots/ab-benchmark.png)
+
+| metric | baseline | Aegis |
+|--------|----------|-------|
+| error rate | 95.4% | 69.9% |
+| p50 latency | 5002.7 ms | 1.9 ms |
+| p99 latency | 5136.4 ms | 1286.0 ms |
+| critical-segment delivery | 4.6% | 56.3% |
+| low-priority delivery | 4.5% | 3.0% |
+
+The unprotected backend collapses (~95% errors, ~5 s median); Aegis rejects
+excess load instantly (1.9 ms p50 includes fast 429/503 backpressure) and
+delivers **12× more critical segments** (56.3% vs 4.6%).
+
 ## Run it
+
+Pick **one** mode — Docker **or** native `go run`, not both at once (they
+contend for `:8080` and `:9090`).
+
+**Docker (Grafana + Prometheus included):**
 
 ```bash
 docker compose -f deploy/docker-compose.yml up --build
 # Grafana: http://localhost:3000  (dashboard: "Aegis — Reliability Under Load")
+```
+
+**Native (three terminals):**
+
+```bash
+# terminal 1
+go run ./cmd/backend -addr :8081 -capacity 10 -base-delay 20ms -fail-rate 0
+
+# terminal 2
+go run ./cmd/aegis -addr :8080 -metrics-addr :9090 \
+  -backend http://localhost:8081 -mode aegis -max-concurrency 12
+
+# terminal 3 — smoke test (PowerShell: use curl.exe, not curl)
+curl.exe -i http://localhost:8080/segment/1
 ```
 
 ## Layout

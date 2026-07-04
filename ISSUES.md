@@ -70,3 +70,24 @@ records the problem, the root cause, and the fix applied.
     the genuinely protected tier (never proactively shed) and shed lower tiers
     earlier to free admission slots for it; added `-max-concurrency` to cap the
     adaptive limit near the backend's known capacity. (commit `63c4d3c`)
+
+## Environment — `go test` blocked by Windows Smart App Control
+
+- **`go test ./... -race` fails with "An Application Control policy has blocked
+  this file" on some packages (e.g. `loadgen`, `shedder`).**
+  - *Problem:* `fork/exec ...\loadgen.test.exe: An Application Control policy has
+    blocked this file`, intermittently per package — cached/trusted packages pass
+    while freshly compiled ones fail.
+  - *Root cause:* Windows 11 Smart App Control is enabled
+    (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` →
+    `VerifiedAndReputablePolicyState = 0x1`). Each `go test` run, especially with
+    `-race`, builds a brand-new unsigned `*.test.exe`; SAC blocks executables that
+    are neither signed nor cloud-reputable, and its verdict is per-binary, hence
+    the intermittency. It is signature/reputation based, not path based, so the
+    `GOTMPDIR=C:\Users\gokug\.go-build-tmp` workaround does not help. Not a code
+    or test bug — the same source passes cleanly inside a Linux container.
+  - *Fix:* added `scripts/test.sh`, which runs the suite inside a `golang`
+    container where SAC does not apply (verified: `loadgen` and `shedder` pass
+    race-clean). The permanent native fix is to disable Smart App Control
+    (Windows Security → App & browser control → Smart App Control → Off), but that
+    is a one-way, system-wide change left to the user's discretion.

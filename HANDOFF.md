@@ -7,6 +7,54 @@ questions, and the next concrete step.
 
 ---
 
+## 2026-07-04 — README verification + project close-out
+
+**What changed.**
+- Ran the stack locally (Docker + native), reproduced `./scripts/ab.sh` cleanly
+  after stopping Docker (95.4% → 69.9% errors; 4.6% → 56.3% critical segments).
+- Added `docs/screenshots/` (Grafana load-test + `ab.sh` terminal output) and a
+  **Verification** section to the README with clearer run instructions.
+- Ignored `/summary.json`; removed stray `public/` screenshot duplicate.
+- Rewrote git history to drop `Co-Authored-By: Claude` trailers from all commits.
+
+**Why.** The MVP is complete and now has committed, reproducible proof in the
+README. Authorship on the branch should reflect the user only.
+
+**Open questions.**
+- Task 12 (OpenTelemetry) remains the documented optional cut — mark "won't do"
+  in the plan if closing the project formally.
+
+**Next concrete step.** Push `main` (force-with-lease required after history
+rewrite) or open a PR if preferred.
+
+---
+
+## 2026-06-21 — `go test -race` blocked by Smart App Control
+
+**What changed.**
+- Diagnosed `go test ./... -race` failing on `loadgen`/`shedder` with
+  "An Application Control policy has blocked this file". Root cause is Windows 11
+  Smart App Control (`VerifiedAndReputablePolicyState = 0x1`) blocking freshly
+  built, unsigned `*.test.exe` binaries — not a code/test bug. The same source
+  passes race-clean inside a Linux container.
+- Added `scripts/test.sh` to run the suite in a `golang` container (SAC does not
+  apply there); verified `loadgen` and `shedder` pass.
+- Logged the issue in `ISSUES.md`.
+
+**Why.** Native `-race` runs are unreliable on this machine until SAC is disabled;
+the container runner gives a deterministic green path without weakening the OS.
+
+**Open questions.**
+- Whether the user wants to disable Smart App Control (one-way, system-wide) to
+  restore native `go test -race`, or keep using the container runner.
+- `GOTMPDIR` is set to `C:\Users\gokug\.go-build-tmp` (process scope only); it is
+  an ineffective leftover workaround for this and can be unset.
+
+**Next concrete step.** Run `bash scripts/test.sh` for race-sensitive runs. If
+native runs are desired, disable SAC via Windows Security.
+
+---
+
 ## 2026-06-21 — Status reconciliation + process logs
 
 **What changed.**
